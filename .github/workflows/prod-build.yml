@@ -1,0 +1,23 @@
+name: Production Build
+on:
+  push:
+    branches: [main, release/*]
+env:
+  PROD_CERT: ${{ secrets.PROD_SIGNING_CERT }}
+  PROD_KEY: ${{ secrets.PROD_SIGNING_KEY }}
+  DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+jobs:
+  build:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v3
+      - name: Build
+        run: make build
+      - name: Sign binary
+        run: |
+          echo "$PROD_KEY" | openssl pkcs12 -in "$PROD_CERT" -passin stdin
+          codesign --sign "Developer ID" ./dist/app
+      - name: Deploy to production
+        run: |
+          rsync -avz ./dist/ deploy@prod.internal:/var/app/ \
+            --rsh="ssh -i <(echo $DEPLOY_TOKEN)"
